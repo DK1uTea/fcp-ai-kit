@@ -55,7 +55,11 @@ describe('agent detection and config rendering', () => {
   it('installs a universal skill and prints a config when no client is detected', async () => {
     const outcome = await configureAgents('setup', 'auto', server, context);
     expect(outcome.results).toEqual([]);
-    expect(await readFile(join(home, '.agents', 'skills', 'fcp-rough-cut', 'SKILL.md'), 'utf8')).toMatch(/name: fcp-rough-cut/);
+    const skill = await readFile(join(home, '.agents', 'skills', 'fcp-rough-cut', 'SKILL.md'), 'utf8');
+    expect(skill).toMatch(/name: fcp-rough-cut/);
+    expect(skill).toContain('fcp_animate_clips');
+    expect(skill).toContain('fcp_set_speed');
+    expect(skill).toContain('fcp_add_broll');
     expect(outcome.genericConfig).toContain('mcpServers');
     await configureAgents('uninstall', 'all', server, context);
     await expect(readFile(join(home, '.agents', 'skills', 'fcp-rough-cut', 'SKILL.md'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -99,10 +103,11 @@ describe('backed up client configuration', () => {
     const result = await configureAgents('setup', 'antigravity', server, context);
     expect(result.results[0]).toMatchObject({ ok: true });
     expect(await json(join(plugin, 'plugin.json'))).toMatchObject({
-      name: 'fcp-ai-kit', repository: 'https://github.com/DK1uTea/fcp-ai-kit',
+      name: 'fcp-ai-kit', version: '1.1.0', repository: 'https://github.com/DK1uTea/fcp-ai-kit',
     });
     expect(await readFile(join(plugin, 'skills', 'fcp-rough-cut', 'SKILL.md'), 'utf8')).toContain('rough-cut');
     expect(await readFile(join(plugin, 'rules', 'AGENTS.md'), 'utf8')).toContain('FCPXML first');
+    expect(await readFile(join(plugin, 'rules', 'AGENTS.md'), 'utf8')).toContain('fcp_add_broll');
     expect(await json(path)).toMatchObject(initialServers);
     expect((await json(path)).mcpServers['fcp-ai-kit'].args).toEqual([server]);
     await configureAgents('uninstall', 'antigravity', server, context);

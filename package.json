@@ -1,6 +1,6 @@
 {
   "name": "fcp-ai-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "A Final Cut Pro editing assistant for stdio MCP clients",
   "type": "module",

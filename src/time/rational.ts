@@ -34,6 +34,14 @@ export function subtract(a: Rational, b: Rational): Rational {
   return add(a, rational(-b.numerator, b.denominator));
 }
 
+export function multiply(a: Rational, b: Rational): Rational {
+  return rational(a.numerator * b.numerator, a.denominator * b.denominator);
+}
+
+export function divide(a: Rational, b: Rational): Rational {
+  return rational(a.numerator * b.denominator, a.denominator * b.numerator);
+}
+
 export function compare(a: Rational, b: Rational): number {
   const delta = a.numerator * b.denominator - b.numerator * a.denominator;
   return delta === 0n ? 0 : delta > 0n ? 1 : -1;

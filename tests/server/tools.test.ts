@@ -1,10 +1,12 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as macos from '../../src/macos/applescript.js';
+import * as silence from '../../src/media/silence.js';
 import { createServer } from '../../src/server.js';
 
 const samplePath = fileURLToPath(new URL('../../examples/sample.fcpxml', import.meta.url));
@@ -13,7 +15,7 @@ let server: ReturnType<typeof createServer>;
 let temporary: string;
 
 beforeEach(async () => {
-  temporary = await mkdtemp(join(tmpdir(), 'fcp-mcp-'));
+  temporary = await realpath(await mkdtemp(join(tmpdir(), 'fcp-mcp-')));
   server = createServer();
   client = new Client({ name: 'fcp-tests', version: '1.0.0' });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -22,6 +24,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await client.close();
   await server.close();
   await rm(temporary, { recursive: true, force: true });
@@ -32,19 +35,58 @@ function call(name: string, args: Record<string, unknown> = {}) {
 }
 
 describe('FCP AI Kit MCP handlers', () => {
-  it('advertises exactly 16 tools with object input schemas and required fields', async () => {
+  it('advertises v1.1.0 and exactly 19 tools with object input schemas and required fields', async () => {
     const response = await client.listTools();
+    expect(client.getServerVersion()).toMatchObject({ name: 'fcp-ai-kit', version: '1.1.0' });
     expect(response.tools.map((tool) => tool.name).sort()).toEqual([
-      'fcp_add_markers', 'fcp_add_subtitles', 'fcp_backup_manage', 'fcp_cut_and_trim',
+      'fcp_add_broll', 'fcp_add_markers', 'fcp_add_subtitles', 'fcp_animate_clips', 'fcp_backup_manage', 'fcp_cut_and_trim',
       'fcp_detect_silence', 'fcp_doctor', 'fcp_extract_rough_cut', 'fcp_import_to_fcp',
       'fcp_insert_transitions', 'fcp_inspect_timeline', 'fcp_list_assets', 'fcp_live_action',
-      'fcp_live_navigate', 'fcp_live_status', 'fcp_remove_silence', 'fcp_validate_fcpxml',
+      'fcp_live_navigate', 'fcp_live_status', 'fcp_remove_silence', 'fcp_set_speed', 'fcp_validate_fcpxml',
     ].sort());
     for (const tool of response.tools) {
       expect(tool.inputSchema).toMatchObject({ type: 'object', additionalProperties: false });
     }
     expect(response.tools.find((tool) => tool.name === 'fcp_detect_silence')?.inputSchema.properties).toHaveProperty('mediaPath');
     expect(response.tools.find((tool) => tool.name === 'fcp_live_navigate')?.inputSchema.required).toEqual(['action']);
+  });
+
+  it('runs the three v1.1 edit handlers and inspects and validates their combined output', async () => {
+    const path = join(temporary, 'Motion.fcpxml');
+    await writeFile(path, await readFile(samplePath));
+    const retimed = await call('fcp_set_speed', { path, clipIndices: [0], rate: 2 });
+    const outputPath = join(temporary, 'Motion.edited.fcpxml');
+    expect(retimed.structuredContent).toMatchObject({ outputPath, changed: 1, durationSec: 7.5 });
+    const animated = await call('fcp_animate_clips', { path: outputPath, allClips: true, preset: 'zoom_in', inPlace: true });
+    expect(animated.structuredContent).toMatchObject({ outputPath, changed: 2, backupPath: expect.any(String) });
+    const overlays = await call('fcp_add_broll', {
+      path: outputPath, inPlace: true, placements: [{ assetRef: 'r3', timelineStartSec: 0.5, durationSec: 1, fadeSec: 0.25 }],
+    });
+    expect(overlays.structuredContent).toMatchObject({ outputPath, added: 1, addedAssets: 0, backupPath: expect.any(String) });
+    expect((await call('fcp_inspect_timeline', { path: outputPath })).structuredContent).toMatchObject({
+      timeline: { spine: [{ transform: true, animated: true, retimed: true, broll: 1 }, { type: 'gap' }, { animated: true }] },
+    });
+    expect((await call('fcp_validate_fcpxml', { path: outputPath })).structuredContent).toEqual({
+      valid: true, errors: [], warnings: [],
+    });
+    expect(await readFile(path, 'utf8')).toBe(await readFile(samplePath, 'utf8'));
+  });
+
+  it('runs markers, transitions, rough cut, and silence handlers through MCP', async () => {
+    const path = join(temporary, 'Legacy.fcpxml');
+    await writeFile(path, await readFile(samplePath));
+    vi.spyOn(silence, 'detectSilence').mockResolvedValue({
+      durationSec: 5, totalRemovedSec: 1, silences: [{ startSec: 0, endSec: 1 }], keepSegments: [{ startSec: 1, endSec: 5 }],
+    });
+    expect((await call('fcp_detect_silence', { path, clipIndex: 0 })).structuredContent).toMatchObject({ totalRemovedSec: 1 });
+    expect((await call('fcp_remove_silence', { path, clipIndices: [0], inPlace: true })).structuredContent)
+      .toMatchObject({ analyzed: 1, removedSec: 1 });
+    expect((await call('fcp_add_markers', { path, markers: [{ timeSec: 1, label: 'Review' }], inPlace: true })).structuredContent)
+      .toMatchObject({ added: 1 });
+    expect((await call('fcp_extract_rough_cut', { path, keepRanges: [{ startSec: 0, endSec: 9 }] })).structuredContent)
+      .toMatchObject({ durationSec: 9 });
+    expect((await call('fcp_insert_transitions', { path, cutIndices: [1], durationSec: 0.5 })).structuredContent)
+      .toMatchObject({ added: 1 });
   });
 
   it('inspects and validates the example and returns concise asset metadata', async () => {
@@ -92,13 +134,25 @@ describe('FCP AI Kit MCP handlers', () => {
       ['fcp_live_navigate', { action: 'jump_to_timecode', timecode: '00:00:00:00', frames: 2 }],
       ['fcp_add_subtitles', { path: samplePath, srtPath: 'sub.srt', srtText: 'duplicate' }],
       ['fcp_detect_silence', { path: samplePath, clipIndex: 999 }],
+      ['fcp_animate_clips', { path: samplePath, clipIndices: [0], allClips: true, preset: 'zoom_in' }],
+      ['fcp_set_speed', { path: samplePath, clipIndices: [0], rate: 2, segments: [{ sourceDurationSec: 5, rate: 2 }] }],
+      ['fcp_add_broll', { path: samplePath, placements: [{ assetRef: 'r3', mediaPath: 'other.mov', timelineStartSec: 1, durationSec: 1 }] }],
     ] as const) {
       const response = await call(name, args);
       expect(response.isError).toBe(true);
     }
   });
 
-  it('returns doctor diagnostics and a structured live fallback outside macOS', async () => {
+  it('returns doctor diagnostics and executes the live and import handlers without opening Final Cut Pro', async () => {
+    const path = join(temporary, 'Live.fcpxml');
+    await writeFile(path, await readFile(samplePath));
+    if (process.platform === 'darwin') {
+      const checkPermissions = macos.checkPermissions;
+      const performLive = macos.performLive;
+      vi.spyOn(macos, 'checkPermissions').mockImplementation(() => checkPermissions(async () => 'false'));
+      vi.spyOn(macos, 'performLive').mockImplementation((script) => performLive(script, async () => ''));
+      vi.spyOn(macos, 'openInFinalCut').mockResolvedValue(undefined);
+    }
     const response = await call('fcp_doctor');
     expect(response.structuredContent).toMatchObject({
       platform: process.platform,
@@ -107,15 +161,14 @@ describe('FCP AI Kit MCP handlers', () => {
       ffprobe: { ok: expect.any(Boolean) },
       agents: expect.arrayContaining([expect.objectContaining({ agent: 'codex' })]),
     });
-    if (process.platform !== 'darwin') {
-      for (const [name, args] of [
-        ['fcp_live_status', {}], ['fcp_live_action', { action: 'undo' }],
-        ['fcp_live_navigate', { action: 'prev_edit' }], ['fcp_import_to_fcp', { path: samplePath }],
-      ] as const) {
-        expect((await call(name, args)).structuredContent).toEqual({
-          ok: false, error: 'macOS only: Final Cut Pro live control requires macOS',
-        });
-      }
+    for (const [name, args] of [
+      ['fcp_live_status', {}], ['fcp_live_action', { action: 'undo' }],
+      ['fcp_live_navigate', { action: 'prev_edit' }], ['fcp_import_to_fcp', { path }],
+    ] as const) {
+      const result = await call(name, args);
+      expect(result.structuredContent).toMatchObject(process.platform === 'darwin'
+        ? { ok: true }
+        : { ok: false, error: macos.MAC_ONLY });
     }
   }, 15_000);
 });

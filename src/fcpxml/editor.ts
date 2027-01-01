@@ -154,7 +154,7 @@ function transitionLead(duration: Rational, frame: Rational): Rational {
   return frameTime(frames(duration, frame) / 2n, frame);
 }
 
-function readTransitions(timeline: Timeline): Transition[] {
+export function readTransitions(timeline: Timeline): Transition[] {
   const items = spineItems(timeline.spine);
   const primary = placements(timeline);
   let cut = 0;
@@ -217,7 +217,7 @@ export type EditOperation =
   | { action: 'delete' | 'keep_only' | 'reorder'; clipIndices: number[] }
   | { action: 'trim_start' | 'trim_end' | 'split_at'; clipIndex: number; seconds: number };
 
-function atIndex<T>(items: T[], index: number): T {
+export function atIndex<T>(items: T[], index: number): T {
   const item = items[index];
   if (item === undefined) throw new Error(`Invalid clip index: ${index}`);
   return item;
