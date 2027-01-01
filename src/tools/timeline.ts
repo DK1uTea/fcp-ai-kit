@@ -48,7 +48,7 @@ function counts(timeline: ReturnType<typeof getTimeline>) {
 }
 
 export function timelineTools(server: McpServer) {
-  register(server, 'fcp_inspect_timeline', 'Summarize a timeline, including paged spine items, markers, and transitions.', z.strictObject({
+  register(server, 'fcp_inspect_timeline', 'Summarize paged spine items, markers, transitions, motion, speed, and overlays.', z.strictObject({
     ...timelineInput, ...page,
   }), async ({ path, projectIndex, start, limit }) => {
     const { document } = await readXml(path);
@@ -74,7 +74,7 @@ export function timelineTools(server: McpServer) {
     return { total: all.length, start, assets };
   }, readOnly);
 
-  register(server, 'fcp_validate_fcpxml', 'Check FCPXML structure, resources, durations, and spine timing.', z.strictObject({ path }), async ({ path }) => {
+  register(server, 'fcp_validate_fcpxml', 'Check FCPXML structure, resources, spine timing, keyframes, retimes, and connected clips.', z.strictObject({ path }), async ({ path }) => {
     const location = await resolveXmlPath(path);
     return { ...validateXml(await readFile(location.xmlPath, 'utf8')) };
   }, readOnly);

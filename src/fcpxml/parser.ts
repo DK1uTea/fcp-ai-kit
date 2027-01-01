@@ -87,9 +87,10 @@ export const storyTags = new Set([
   'asset-clip', 'clip', 'gap', 'mc-clip', 'sync-clip', 'title', 'ref-clip', 'audio', 'video', 'audition', 'live-drawing',
 ]);
 export const isStory = (item: XmlNode) => storyTags.has(tag(item));
+export const selectedStory = (item: XmlNode) => tag(item) === 'audition' ? children(item).find(isStory) ?? item : item;
 export const isSpineItem = (item: XmlNode) => isStory(item) || tag(item) === 'transition';
 export const spineItems = (spine: XmlNode) => children(spine).filter(isSpineItem);
-export const markerTags = new Set(['marker', 'chapter-marker', 'rating', 'keyword', 'analysis-marker']);
+export const markerTags = new Set(['marker', 'chapter-marker', 'rating', 'keyword', 'analysis-marker', 'hidden-clip-marker']);
 
 export function clipDuration(item: XmlNode, resources: Map<string, XmlNode>): Rational {
   const explicit = attr(item, 'duration');
@@ -106,8 +107,18 @@ export function clipDuration(item: XmlNode, resources: Map<string, XmlNode>): Ra
 }
 
 export function clipStart(item: XmlNode, resources: Map<string, XmlNode>): Rational {
+  item = selectedStory(item);
   return parseTime(attr(item, 'start') ??
     (tag(item) === 'asset-clip' ? attr(resources.get(attr(item, 'ref') ?? ''), 'start') : undefined) ?? '0s');
+}
+
+export function assertAssetRange(asset: XmlNode, start: Rational, end: Rational) {
+  const origin = parseTime(attr(asset, 'start') ?? '0s');
+  const length = parseTime(attr(asset, 'duration') ?? '0s');
+  // Still and offline assets can have a zero or unspecified media duration.
+  if (compare(start, origin) < 0 || (compare(length, ZERO) > 0 && compare(end, add(origin, length)) > 0)) {
+    throw new Error(`Source range ${formatTime(start)}–${formatTime(end)} does not fit asset ${attr(asset, 'id')}`);
+  }
 }
 
 export interface Timeline {
@@ -147,10 +158,17 @@ export function summarizeTimeline(timeline: Timeline, window?: { start: number; 
     fallbackOffset = add(offset, length);
     const start = clipStart(item, resources);
     const offsetSec = toSeconds(subtract(offset, origin));
+    const active = selectedStory(item);
+    const adjustments = children(active).filter((child) => ['adjust-transform', 'adjust-blend', 'adjust-volume'].includes(tag(child)));
+    const broll = elements(active, 'asset-clip').filter((child) => Number(attr(child, 'lane')) > 0).length;
     return {
       clipIndex, type: tag(item), name: attr(item, 'name'), ref: attr(item, 'ref'),
       offsetSec, durationSec: toSeconds(length), startSec: toSeconds(start),
-      markers: children(item).filter((child) => ['marker', 'chapter-marker'].includes(tag(child))).map((marker) => ({
+      transform: element(active, 'adjust-transform') ? true : undefined,
+      animated: [...walk(adjustments)].some((child) => tag(child) === 'keyframe') ? true : undefined,
+      retimed: element(active, 'timeMap') ? true : undefined,
+      broll: broll || undefined,
+      markers: children(active).filter((child) => ['marker', 'chapter-marker'].includes(tag(child))).map((marker) => ({
         type: tag(marker),
         label: attr(marker, 'value'),
         note: attr(marker, 'note'),
