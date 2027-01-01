@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, realpath, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -14,7 +14,9 @@ const samplePath = fileURLToPath(new URL('../../examples/sample.fcpxml', import.
 const sample = await readFile(samplePath, 'utf8');
 let temporary: string;
 
-beforeEach(async () => { temporary = await mkdtemp(join(tmpdir(), 'fcp-xml-')); });
+beforeEach(async () => {
+  temporary = await realpath(await mkdtemp(join(tmpdir(), 'fcp-xml-')));
+});
 afterEach(async () => { await rm(temporary, { recursive: true, force: true }); });
 
 describe('ordered FCPXML', () => {

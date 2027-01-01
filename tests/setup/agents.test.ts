@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'smol-toml';
@@ -25,7 +25,7 @@ async function backups(path: string) {
 }
 
 beforeEach(async () => {
-  home = await mkdtemp(join(tmpdir(), "fcp setup's "));
+  home = await realpath(await mkdtemp(join(tmpdir(), "fcp setup's ")));
   server = join(home, 'server.mjs');
   await writeFile(server, '// test bundle');
   context = { home, macAppDirs: [join(home, 'Applications')], path: '' };
