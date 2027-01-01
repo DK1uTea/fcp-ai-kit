@@ -1,0 +1,6 @@
+#!/bin/bash
+set -e
+PREFIX='/usr/local/lib/fcp-ai-kit'
+. "$PREFIX/scripts/common.sh"
+NODE=$(kit_find_node) || { printf '%s\n' 'Node.js 20+ is required. Install it with Homebrew or put it on PATH.' >&2; exit 1; }
+exec "$NODE" "$PREFIX/server.mjs" "$@"
