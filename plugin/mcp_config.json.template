@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "fcp-ai-kit": {
+      "command": "<absolute path to Node.js>",
+      "args": ["<absolute path to server.mjs>"],
+      "env": { "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" }
+    }
+  }
+}

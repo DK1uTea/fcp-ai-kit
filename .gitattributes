@@ -1,0 +1,12 @@
+* text=auto
+*.sh text eol=lf
+*.command text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.ts text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.fcpxml text eol=lf
+*.json.template text eol=lf
+installer/package/* text eol=lf

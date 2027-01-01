@@ -1,0 +1,33 @@
+{
+  "name": "fcp-ai-kit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A Final Cut Pro editing assistant for stdio MCP clients",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "packageManager": "pnpm@10.33.0",
+  "bin": { "fcp-ai-kit": "dist/server.mjs" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "fast-xml-parser": "^5.8.0",
+    "smol-toml": "^1.6.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@types/node": "^20.19.0",
+    "esbuild": "^0.27.3",
+    "eslint": "^9.39.4",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.56.0",
+    "vitest": "^3.2.6"
+  },
+  "pnpm": { "onlyBuiltDependencies": ["esbuild"] }
+}
