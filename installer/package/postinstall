@@ -1,0 +1,16 @@
+#!/bin/bash
+set -e
+
+# Installer can target another boot volume. Configure the user only on the running system.
+[ "${3:-/}" = / ] || exit 0
+PREFIX=/usr/local/lib/fcp-ai-kit
+CONSOLE_USER=$(/usr/bin/stat -f%Su /dev/console)
+case "$CONSOLE_USER" in
+  ''|root|loginwindow|_mbsetupuser)
+    printf '%s\n' 'No logged-in macOS user. Run fcp-ai-kit --setup when logged in.'
+    exit 0 ;;
+esac
+
+if ! /usr/bin/sudo -H -u "$CONSOLE_USER" /usr/bin/env PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin   /usr/local/bin/fcp-ai-kit --setup --agents auto; then
+  printf '%s\n' 'Package files installed. As the logged-in user, ensure Node.js 20+ is on PATH and run fcp-ai-kit --setup.'
+fi

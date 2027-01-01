@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.11">
+  <resources>
+    <format id="r1" name="FFVideoFormat1080p24" frameDuration="1/24s" width="1920" height="1080" colorSpace="1-1-1 (Rec. 709)"/>
+    <asset id="r2" name="Interview" start="0s" duration="12s" hasVideo="1" hasAudio="1" format="r1" audioSources="1" audioChannels="2" audioRate="48000">
+      <media-rep kind="original-media" src="./Media/Interview.mov"/>
+    </asset>
+    <asset id="r3" name="Cutaway" start="0s" duration="8s" hasVideo="1" hasAudio="1" format="r1" audioSources="1" audioChannels="2" audioRate="48000">
+      <media-rep kind="original-media" src="./Media/Cutaway.mov"/>
+    </asset>
+  </resources>
+  <library>
+    <event name="FCP AI Kit Examples">
+      <project name="Interview Rough Cut">
+        <sequence format="r1" duration="10s" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">
+          <spine>
+            <asset-clip ref="r2" offset="0s" name="Interview" start="2s" duration="5s">
+              <marker start="3s" duration="1/24s" value="First answer" note="Review the opening line"/>
+            </asset-clip>
+            <gap offset="5s" name="Beat" start="0s" duration="1s"/>
+            <asset-clip ref="r3" offset="6s" name="Cutaway" start="1s" duration="4s"/>
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>
