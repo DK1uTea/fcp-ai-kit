@@ -7,6 +7,7 @@ import { parse, stringify } from 'smol-toml';
 import type { TomlTable } from 'smol-toml';
 import { atomicWrite, fileExists, findExecutable, MAC_PATH, missing, withFileLock } from '../fs.js';
 
+// The standalone bundle embeds the repository skill and rules for setup without a checkout.
 declare const __FCP_SKILL__: string;
 declare const __FCP_RULES__: string;
 declare const __FCP_PLUGIN__: string;

@@ -76,6 +76,20 @@ Run the script from an existing checkout if one is already available. The source
 
 The installer also supports `--agents all` or a comma-separated list such as `--agents antigravity,claude-code,codex`. For either path, use the explicitly named client when it has just been installed and auto-detection misses it. If no supported client is detected, setup installs the universal skill and prints generic stdio MCP configuration. Use `--prefix "<absolute directory>"` for a custom user installation.
 
+## Upgrade from v1.0.0
+
+- **ZIP or PKG.** Download the v1.1.0 package for your existing install type, verify the checksum as above, and rerun the installer over the same installation. For a custom user prefix, pass the original `--prefix`.
+- **Source checkout.** From the checkout on `develop`, pull the branch and rebuild the bundle before rerunning setup.
+
+  ```bash
+  git pull --ff-only origin develop
+  npx --yes pnpm@10.33.0 install --frozen-lockfile
+  npx --yes pnpm@10.33.0 build
+  /bin/bash scripts/install.sh --yes --agents auto
+  ```
+
+Restart the MCP client and confirm it lists 19 tools, including `fcp_animate_clips`, `fcp_set_speed`, and `fcp_add_broll`. Inspect and validate the sample timeline to verify the upgraded connection.
+
 ## Reload the MCP client
 
 For a user installation use `"$HOME/.local/bin/fcp-ai-kit"`. For the package use `/usr/local/bin/fcp-ai-kit`. To inspect setup, run the appropriate command with `--doctor`. Look for `configured: true` and `ready: true` on the intended clients. Setup creates timestamped `.bak` files beside configs it edits. Codex TOML is reserialized on changes, so keep the backup if you want to recover comments or formatting.
